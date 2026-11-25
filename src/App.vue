@@ -1,71 +1,26 @@
 <script setup lang="ts">
+import type { StoredImage } from '@/types/background-preset.ts'
 import { useIDBKeyval } from '@vueuse/integrations/useIDBKeyval'
-import { onMounted, toRaw, useTemplateRef } from 'vue'
-import { RouterView } from 'vue-router'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import BackgroundModal from '@/components/Modal/BackgroundModal.vue'
 import ModalComponent from '@/components/ModalComponent.vue'
+import PrimaryButton from '@/components/PrimaryButton.vue'
 import useModal from '@/composables/useModal.ts'
 
-const inputFile = useTemplateRef<HTMLInputElement>('inputFile')
-
 /**
-const { isOverDropZone } = useDropZone(dropZoneRef, {
-  onDrop,
-  // specify the types of data to be received.
-  dataTypes: ['image/jpeg'],
-  // control multi-file drop
-  multiple: true,
-  // whether to prevent default behavior for unhandled events
-  preventDefaultForUnhandled: false,
-})
-**/
+ const { isOverDropZone } = useDropZone(dropZoneRef, {
+ onDrop,
+ // specify the types of data to be received.
+ dataTypes: ['image/jpeg'],
+ // control multi-file drop
+ multiple: true,
+ // whether to prevent default behavior for unhandled events
+ preventDefaultForUnhandled: false,
+ })
+ **/
 const { toggleOpen, setComponent } = useModal()
 
-const { data: storedImages, set, isFinished, isSupported } = useIDBKeyval<StoredImage[]>('bg', [])
-
-interface StoredImage {
-  id: string
-  file: File
-  name: string
-  type: string
-  size: number
-  lastModified: number
-}
-
-async function handleUpload(event: Event) {
-  const target = event.target as HTMLInputElement
-  const files = Array.from(target.files ?? [])
-
-  if (!files.length)
-    return
-
-  const existingImages = Array.isArray(storedImages.value)
-    ? toRaw(storedImages.value)
-    : []
-
-  const newImages: StoredImage[] = files.map(file => ({
-    id: crypto.randomUUID(),
-    file,
-    name: file.name,
-    type: file.type,
-    size: file.size,
-    lastModified: file.lastModified,
-  }))
-
-  await set([
-    ...existingImages,
-    ...newImages,
-  ])
-
-  target.value = ''
-}
-
-async function deleteImage(id: string) {
-  const raw = toRaw(storedImages.value)
-  const updatedImages = raw.filter(image => image.id !== id)
-
-  await set(updatedImages)
-}
+const { data, isFinished, isSupported } = useIDBKeyval<StoredImage[]>('bg', [])
 
 onMounted(() => {
   if (!isSupported.value) {
@@ -73,23 +28,93 @@ onMounted(() => {
     alert('IndexedDB are not supported in this browser! Some features may be unavailable.')
   }
 })
+
+const url = computed(() => {
+  if (data.value[0]) {
+    return URL.createObjectURL(data.value[0].file)
+  }
+
+  return 'nah bro'
+})
+
+const imageObject = [
+  'none',
+  'cover',
+  'contain',
+  'scale-down',
+  'fill',
+] as const
+
+const imageObjectMap: Record<ImageObject, string> = {
+  'none': 'object-none',
+  'cover': 'object-cover',
+  'contain': 'object-contain',
+  'scale-down': 'object-scale-down',
+  'fill': 'object-fill',
+}
+
+const imagePos = [
+  'center',
+  'top',
+  'right',
+  'bottom',
+  'left',
+] as const
+type ImagePos = typeof imagePos[number]
+type ImageObject = typeof imageObject[number]
+
+const yAxis = ref<ImagePos | number>('center')
+const xAxis = ref<ImagePos | number>('center')
+const object = ref<ImageObject>('cover')
+
+const yPos = computed(() => {
+  if (typeof yAxis.value === 'number') {
+    return `${yAxis.value}%`
+  }
+  return yAxis.value
+})
+
+const xPos = computed(() => {
+  if (typeof xAxis.value === 'number') {
+    return `${xAxis.value}%`
+  }
+  return xAxis.value
+})
+
+onUnmounted(() => {
+  URL.revokeObjectURL(url.value)
+})
 </script>
 
 <template>
-  <button @click="toggleOpen(); setComponent(BackgroundModal)">
-    toggle modal
-  </button>
-  <input ref="inputFile" type="file" @change="handleUpload">
-  <pre>{{ inputFile?.name }}</pre>
-  <button @click="inputFile?.click()">
-    upload file
-  </button>
-  <ul>
-    <li v-for="item in storedImages" :key="item.id">
-      <pre @click="deleteImage(item.id)">{{ item.file }}</pre>
-    </li>
+  <img
+    :src="url" alt="" class="opacity-25 h-full w-full pointer-events-none inset-0 fixed object-[var(--img-pos)]"
+    :class="`${imageObjectMap[object]}`"
+    :style="{
+      '--img-pos': `${yPos} ${xPos}`,
+    }"
+  >
+  <input id="" v-model.number="yAxis" type="range" name="" min="0" max="100">
+  <input id="" v-model.number="xAxis" type="range" name="" min="0" max="100">
+  <PrimaryButton class="flex items-center" @click="toggleOpen(); setComponent(BackgroundModal)">
+    <span class="i-carbon-image text-xl" />
+    <span>Configure theme</span>
+  </PrimaryButton>
+  <ul class="flex">
+    <PrimaryButton v-for="pos in imagePos" :key="pos" @click="yAxis = pos">
+      <span>{{ pos }}</span>
+    </PrimaryButton>
   </ul>
-  <pre>{{ isFinished }}</pre>
+  <ul class="flex">
+    <PrimaryButton v-for="pos in imagePos" :key="pos" @click="xAxis = pos">
+      <span>{{ pos }}</span>
+    </PrimaryButton>
+  </ul>
+  <ul>
+    <PrimaryButton v-for="obj in imageObject" :key="obj" @click="object = obj">
+      <span>{{ obj }}</span>
+    </PrimaryButton>
+  </ul>
+  <pre><code>{{ url }}</code></pre>
   <ModalComponent />
-  <RouterView />
 </template>
