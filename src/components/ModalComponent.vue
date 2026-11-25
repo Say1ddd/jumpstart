@@ -9,7 +9,7 @@ const { isOpen, currentComponent } = useModal()
     <Transition mode="out-in" name="fade">
       <div
         v-if="isOpen"
-        class="p-4 bg-black/50 flex items-center inset-0 justify-center fixed z-50"
+        class="bg-black/50 flex items-center inset-0 justify-center fixed z-50"
         @click.self="isOpen = false"
       >
         <component :is="currentComponent" />

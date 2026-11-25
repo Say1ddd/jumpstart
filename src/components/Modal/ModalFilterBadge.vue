@@ -2,7 +2,7 @@
 import type { ModalFilter } from '@/types/modal.ts'
 
 interface Prop {
-  filterOptions: ModalFilter[]
+  filterOptions: ModalFilter<string>[]
   withClear?: boolean
 }
 
